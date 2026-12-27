@@ -216,7 +216,7 @@ export async function loader(): Promise<DashboardData> {
       thisMonthInspections: Number(statsRow?.this_month || 0),
       growthPercentage: Number(statsRow?.growth_percentage || 0),
       pendingCount: Number(statsRow?.last_30_days || 0),
-      errorRate: Number((100 - (statsRow?.completion_rate || 0)).toFixed(1))
+      errorRate: Number((100 - Number(statsRow?.completion_rate ?? 0)).toFixed(1))
     };
 
     // Process chart data with complete date range

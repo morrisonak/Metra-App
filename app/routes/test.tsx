@@ -186,11 +186,11 @@ export async function seedInspections() {
 // Or create a route to run the seeder (app/routes/admin/seed-inspections.tsx)
 
 
-export async function action({ request }: Route.ActionArgs) {
+export async function action() {
   try {
     // Add some basic auth check here if needed
     const result = await seedInspections();
-    return { success: true, ...result };
+    return result;
   } catch (error) {
     console.error('Seeding error:', error);
     return { 

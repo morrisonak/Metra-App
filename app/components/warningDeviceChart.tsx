@@ -12,7 +12,7 @@ const warningDeviceData = [
   { device: "other", count: 64, fill: "var(--color-other)" }
 ];
 
-const chartConfig = {
+const chartConfig: ChartConfig = {
   count: {
     label: "Crossings",
   },
@@ -32,7 +32,7 @@ const chartConfig = {
     label: "Other",
     color: "hsl(var(--chart-4))"
   }
-} satisfies ChartConfig;
+};
 
 interface WarningDeviceChartProps {
   detailed?: boolean;

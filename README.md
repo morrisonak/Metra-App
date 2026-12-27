@@ -2,6 +2,10 @@
 
 A full-stack web application for managing railroad crossing inventory data, built for Metra commuter rail operations. Features interactive maps, FRA GCIS API integration, field data collection, and comprehensive reporting.
 
+[Open the live app](https://metra-app.vercel.app)
+
+![Crossing inventory dashboard with inspection totals and recent records](docs/overview.jpg)
+
 ## Features
 
 - **Dashboard** - Overview of crossing inventory with key metrics and charts
@@ -28,7 +32,7 @@ A full-stack web application for managing railroad crossing inventory data, buil
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 20+ and Bun 1.2+ for the checked-in lockfile
 - A [Neon](https://neon.tech/) database (or any Postgres)
 - A [Mapbox](https://www.mapbox.com/) access token
 - An [FRA API token](https://safetydata.fra.dot.gov/MasterWebService/PublicApi)
@@ -36,7 +40,7 @@ A full-stack web application for managing railroad crossing inventory data, buil
 ### Installation
 
 ```bash
-npm install
+bun install --frozen-lockfile
 ```
 
 ### Environment Variables

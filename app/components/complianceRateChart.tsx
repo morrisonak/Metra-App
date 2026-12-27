@@ -79,7 +79,7 @@ export function ComplianceRateChart() {
                   offset={12}
                   className="fill-foreground"
                   fontSize={12}
-                  formatter={(value) => `${value}%`}
+                  formatter={(value: string | number) => `${value}%`}
                 />
               </Line>
               <Line

@@ -53,7 +53,7 @@ interface ChartAreaInteractiveProps {
 export function ChartAreaInteractive({
   chartData = [],
   success = true,
-  error = null,
+  error,
   lastUpdated,
 }: ChartAreaInteractiveProps) {
   const isMobile = useIsMobile();
