@@ -29,7 +29,6 @@ import {
   useReactTable,
 } from "@tanstack/react-table"
 import {
-  CheckCircle2Icon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -37,41 +36,27 @@ import {
   ChevronsRightIcon,
   ColumnsIcon,
   GripVerticalIcon,
-  MapPinIcon,
-  ClockIcon,
   UserIcon,
   PlusIcon,
   CalendarIcon,
-  Save,
-  Calendar,
-  CheckCircle,
   ClipboardList,
-  Clock,
   ExternalLink,
-  FileText,
   MapPin,
-  Zap,
 } from "lucide-react"
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
 import { z } from "zod"
 
-import { useIsMobile } from "~/hooks/use-mobile"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
-import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "~/components/ui/chart"
 import { Checkbox } from "~/components/ui/checkbox"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select"
-import { Separator } from "~/components/ui/separator"
 import {
   Sheet,
   SheetClose,
@@ -83,21 +68,18 @@ import {
   SheetTrigger,
 } from "~/components/ui/sheet"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { Link } from "react-router"
 
 // Schema for inspection data
 export const inspectionSchema = z.object({
   id: z.number(),
-  crossing_id: z.string(),
+  crossing_id: z.string().nullable(),
   crossing_name: z.string().nullable(),
   city: z.string().nullable(),
   state: z.string().nullable(),
   inspection_date: z.string(),
   staff_type: z.string(),
   inspector_name: z.string(),
-  status: z.string(),
-  priority: z.string(),
 })
 
 // Create a separate component for the drag handle
@@ -177,7 +159,7 @@ const columns: ColumnDef<z.infer<typeof inspectionSchema>>[] = [
     cell: ({ row }) => (
       <div className="flex items-center gap-2">
         <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-        <span>{new Date(row.original.inspection_date).toLocaleDateString()}</span>
+        <span>{new Date(row.original.inspection_date).toLocaleDateString("en-US", { timeZone: "UTC" })}</span>
       </div>
     ),
   },
@@ -198,60 +180,6 @@ const columns: ColumnDef<z.infer<typeof inspectionSchema>>[] = [
         <UserIcon className="h-4 w-4 text-muted-foreground" />
         <span>{row.original.inspector_name}</span>
       </div>
-    ),
-  },
-  {
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ row }) => {
-      const status = row.original.status;
-      return (
-        <Badge 
-          variant={status === "Completed" ? "default" : status === "In Progress" ? "secondary" : "outline"}
-          className="flex gap-1 px-1.5 [&_svg]:size-3"
-        >
-          {status === "Completed" ? (
-            <CheckCircle2Icon className="text-green-500 dark:text-green-400" />
-          ) : (
-            <ClockIcon />
-          )}
-          {status}
-        </Badge>
-      )
-    },
-  },
-  {
-    accessorKey: "priority",
-    header: "Priority",
-    cell: ({ row }) => {
-      const priority = row.original.priority;
-      return (
-        <Badge 
-          variant={priority === "High" ? "destructive" : priority === "Medium" ? "secondary" : "outline"}
-        >
-          {priority}
-        </Badge>
-      )
-    },
-  },
-  {
-    id: "actions",
-    cell: ({ row }) => (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="flex size-8 text-muted-foreground data-[state=open]:bg-muted" size="icon">
-            <span className="sr-only">Open menu</span>
-            ⋯
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40">
-          <DropdownMenuItem>View Details</DropdownMenuItem>
-          <DropdownMenuItem>Edit Inspection</DropdownMenuItem>
-          <DropdownMenuItem>Mark Complete</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
     ),
   },
 ]
@@ -335,45 +263,18 @@ export function InspectionDataTable({
   }
 
   return (
-    <Tabs defaultValue="recent" className="flex w-full flex-col justify-start gap-6">
-      <div className="flex items-center justify-between px-4 lg:px-6">
-        <Label htmlFor="view-selector" className="sr-only">
-          View
-        </Label>
-        <Select defaultValue="recent">
-          <SelectTrigger className="@4xl/main:hidden flex w-fit" id="view-selector">
-            <SelectValue placeholder="Select a view" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="recent">Recent Inspections</SelectItem>
-            <SelectItem value="pending">Pending Review</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="analytics">Analytics</SelectItem>
-          </SelectContent>
-        </Select>
-        <TabsList className="@4xl/main:flex hidden">
-          <TabsTrigger value="recent">Recent Inspections</TabsTrigger>
-          <TabsTrigger value="pending" className="gap-1">
-            Pending Review{" "}
-            <Badge
-              variant="secondary"
-              className="flex h-5 w-5 items-center justify-center rounded-full bg-muted-foreground/30"
-            >
-              {data.filter(item => item.status === "Pending").length}
-            </Badge>
-          </TabsTrigger>
-          <TabsTrigger value="completed" className="gap-1">
-            Completed{" "}
-            <Badge
-              variant="secondary"
-              className="flex h-5 w-5 items-center justify-center rounded-full bg-muted-foreground/30"
-            >
-              {data.filter(item => item.status === "Completed").length}
-            </Badge>
-          </TabsTrigger>
-          <TabsTrigger value="analytics">Analytics</TabsTrigger>
-        </TabsList>
-        <div className="flex items-center gap-2">
+    <section className="flex w-full flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 lg:px-6">
+        <h2 className="font-semibold">Latest {data.length} inspections</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="search"
+            aria-label="Search latest inspections"
+            placeholder="DOT number, crossing or inspector"
+            className="w-full sm:w-72"
+            value={table.getState().globalFilter ?? ""}
+            onChange={event => table.setGlobalFilter(event.target.value)}
+          />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">
@@ -401,14 +302,13 @@ export function InspectionDataTable({
                 })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline" size="sm">
-            <PlusIcon />
-            <span className="hidden lg:inline">New Inspection</span>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/field-collection"><PlusIcon />Field collection</Link>
           </Button>
         </div>
       </div>
 
-      <TabsContent value="recent" className="relative flex flex-col gap-4 overflow-auto px-4 lg:px-6">
+      <div className="relative flex flex-col gap-4 overflow-auto px-4 lg:px-6">
         <div className="overflow-hidden rounded-lg border">
           <DndContext
             collisionDetection={closestCenter}
@@ -480,7 +380,7 @@ export function InspectionDataTable({
               </Select>
             </div>
             <div className="flex w-fit items-center justify-center text-sm font-medium">
-              Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
+              {table.getPageCount() ? `Page ${table.getState().pagination.pageIndex + 1} of ${table.getPageCount()}` : "No matches"}
             </div>
             <div className="ml-auto flex items-center gap-2 lg:ml-0">
               <Button
@@ -525,64 +425,12 @@ export function InspectionDataTable({
             </div>
           </div>
         </div>
-      </TabsContent>
-
-      <TabsContent value="pending" className="flex flex-col px-4 lg:px-6">
-        <div className="aspect-video w-full flex-1 rounded-lg border border-dashed flex items-center justify-center">
-          <div className="text-center text-muted-foreground">
-            <ClockIcon className="mx-auto h-8 w-8 mb-2" />
-            <p>Pending inspections view</p>
-            <p className="text-sm">Show inspections awaiting review</p>
-          </div>
-        </div>
-      </TabsContent>
-
-      <TabsContent value="completed" className="flex flex-col px-4 lg:px-6">
-        <div className="aspect-video w-full flex-1 rounded-lg border border-dashed flex items-center justify-center">
-          <div className="text-center text-muted-foreground">
-            <CheckCircle2Icon className="mx-auto h-8 w-8 mb-2" />
-            <p>Completed inspections view</p>
-            <p className="text-sm">Show completed inspections with metrics</p>
-          </div>
-        </div>
-      </TabsContent>
-
-      <TabsContent value="analytics" className="flex flex-col px-4 lg:px-6">
-        <div className="aspect-video w-full flex-1 rounded-lg border border-dashed flex items-center justify-center">
-          <div className="text-center text-muted-foreground">
-            <MapPinIcon className="mx-auto h-8 w-8 mb-2" />
-            <p>Inspection analytics</p>
-            <p className="text-sm">Performance metrics and trends</p>
-          </div>
-        </div>
-      </TabsContent>
-    </Tabs>
+      </div>
+    </section>
   )
 }
 
-// Chart data for inspection trends
-const inspectionChartData = [
-  { month: "January", management: 18, represented: 42 },
-  { month: "February", management: 22, represented: 38 },
-  { month: "March", management: 19, represented: 45 },
-  { month: "April", management: 25, represented: 52 },
-  { month: "May", management: 23, represented: 48 },
-  { month: "June", management: 21, represented: 44 },
-]
-
-const chartConfig = {
-  management: {
-    label: "Management",
-    color: "hsl(var(--chart-1))",
-  },
-  represented: {
-    label: "Represented",
-    color: "hsl(var(--chart-2))",
-  },
-} satisfies ChartConfig
-
 function InspectionViewer({ item }: { item: z.infer<typeof inspectionSchema> }) {
-  const isMobile = useIsMobile()
 
   return (
 <Sheet>
@@ -591,7 +439,7 @@ function InspectionViewer({ item }: { item: z.infer<typeof inspectionSchema> }) 
       variant="link" 
       className="justify-start px-0 h-auto font-mono text-left text-foreground hover:text-primary transition-colors"
     >
-      {item.crossing_id}
+      {item.crossing_id ?? "Unassigned"}
     </Button>
   </SheetTrigger>
   <SheetContent 
@@ -601,7 +449,7 @@ function InspectionViewer({ item }: { item: z.infer<typeof inspectionSchema> }) 
     <SheetHeader className="px-6 py-4 border-b bg-muted/30">
       <SheetTitle className="text-lg">Inspection Details</SheetTitle>
       <SheetDescription className="text-sm text-muted-foreground">
-        {item.crossing_name || "Unnamed Crossing"} • <span className="font-mono">{item.crossing_id}</span>
+        {item.crossing_name || "Unnamed Crossing"} • <span className="font-mono">{item.crossing_id ?? "Unassigned"}</span>
       </SheetDescription>
     </SheetHeader>
     
@@ -615,7 +463,7 @@ function InspectionViewer({ item }: { item: z.infer<typeof inspectionSchema> }) 
           </div>
           <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <div className="text-muted-foreground">DOT Number:</div>
-            <div className="font-mono font-medium">{item.crossing_id}</div>
+            <div className="font-mono font-medium">{item.crossing_id ?? "Unassigned"}</div>
             <div className="text-muted-foreground">Location:</div>
             <div className="font-medium">{item.city}, {item.state}</div>
             <div className="text-muted-foreground">Name:</div>
@@ -633,7 +481,7 @@ function InspectionViewer({ item }: { item: z.infer<typeof inspectionSchema> }) 
             <div className="text-muted-foreground">Date:</div>
             <div className="font-medium">
               {new Date(item.inspection_date).toLocaleDateString('en-US', {
-                weekday: 'short',
+                timeZone: 'UTC', weekday: 'short',
                 year: 'numeric',
                 month: 'short',
                 day: 'numeric'
@@ -643,73 +491,22 @@ function InspectionViewer({ item }: { item: z.infer<typeof inspectionSchema> }) 
             <div className="font-medium">{item.inspector_name}</div>
             <div className="text-muted-foreground">Staff Type:</div>
             <div className="font-medium capitalize">{item.staff_type}</div>
-            <div className="text-muted-foreground">Status:</div>
-            <div>
-              <Badge 
-                variant={
-                  item.status === 'Completed' ? 'default' : 
-                  item.status === 'In Progress' ? 'secondary' : 
-                  'outline'
-                }
-                className="text-xs"
-              >
-                {item.status === 'Completed' && <CheckCircle className="w-3 h-3 mr-1" />}
-                {item.status === 'In Progress' && <Clock className="w-3 h-3 mr-1" />}
-                {item.status}
-              </Badge>
-            </div>
-            <div className="text-muted-foreground">Priority:</div>
-            <div>
-              <Badge 
-                variant={
-                  item.priority === 'High' ? 'destructive' : 
-                  item.priority === 'Medium' ? 'secondary' : 
-                  'outline'
-                }
-                className="text-xs"
-              >
-                {item.priority}
-              </Badge>
-            </div>
           </div>
         </div>
-
-        {/* Quick Actions Card */}
-        <div className="rounded-lg border bg-card p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <Zap className="h-4 w-4 text-muted-foreground" />
-            <Label className="text-sm font-semibold">Quick Actions</Label>
-          </div> <div className="grid grid-cols-1 gap-2">
-            <Button size="sm" variant="outline" className="justify-start">
-              <CheckCircle className="w-4 h-4 mr-2" />
-              Mark Complete
-            </Button>
-            <Button size="sm" variant="outline" className="justify-start">
-              <Calendar className="w-4 h-4 mr-2" />
-              Schedule Follow-up
-            </Button>
-            <Button size="sm" variant="outline" className="justify-start">
-              <FileText className="w-4 h-4 mr-2" />
-              Add Notes
-            </Button>
+        {item.crossing_id && (
+          <div>
            <Button size="sm" variant="outline" className="justify-start" asChild>
-              <Link to={`/crossings/${item.crossing_id}`}>
+              <Link to={`/crossings/${item.crossing_id ?? "Unassigned"}`}>
                 <ExternalLink className="w-4 h-4 mr-2" />
                 View Full Details
               </Link>
             </Button>
           </div>
-         
-        </div>
+        )}
       </div>
     </div>
-    
     <SheetFooter className="border-t bg-muted/30 px-6 py-4 mt-auto">
       <div className="flex flex-col gap-2 w-full sm:flex-row">
-        <Button className="flex-1">
-          <Save className="w-4 h-4 mr-2" />
-          Update Inspection
-        </Button>
         <SheetClose asChild>
           <Button variant="outline" className="flex-1">
             Close
