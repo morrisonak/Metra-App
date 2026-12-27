@@ -60,10 +60,10 @@
     "react-router-devtools": "^1.1.10",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
-    "vite": "^6.4.3",
+    "vite": "^6.4.6",
     "vite-tsconfig-paths": "^5.1.4"
   },
   "overrides": {
-    "vite": "^6.4.3"
+    "vite": "^6.4.6"
   }
 }
