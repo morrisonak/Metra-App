@@ -49,7 +49,6 @@ export function CrossingsByCountyChart({ detailed = false, className }: Crossing
             fill="hsl(var(--chart-1))" 
             label={{ 
               position: 'right', 
-              formatter: (value) => value,
               fontSize: 12 
             }} 
             radius={[0, 4, 4, 0]}

@@ -1,16 +1,16 @@
 // app/routes/crossings/_index.tsx
 import { useState } from "react";
-import { useLoaderData } from "react-router";
+import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { Plus } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "~/components/ui/button";
 import { RailroadCrossingsTable } from "~/components/crossingDataTable";
 import { db } from "~/lib/db";
 import { railroadCrossings } from "~/db/schema";
-import { desc, asc, eq, or, ilike, sql } from "drizzle-orm";
+import { desc, asc, and, or, ilike, count, getTableColumns, type SQL } from "drizzle-orm";
 
 // Loader function to fetch crossing data with pagination and sorting
-export async function loader({ request }) {
+export async function loader({ request }: LoaderFunctionArgs) {
   try {
     // Get URL parameters for pagination and sorting
     const url = new URL(request.url);
@@ -28,25 +28,25 @@ export async function loader({ request }) {
     const offset = pageIndex * pageSize;
 
     // Build query for filtered results
-    let query = db.select().from(railroadCrossings);
+    const filters: (SQL | undefined)[] = [];
 
     // Add search filter if present
     if (searchTerm) {
-      query = query.where(
+      filters.push(
         or(
           ilike(railroadCrossings.crossing_id, `%${searchTerm}%`),
-          ilike(railroadCrossings.street || "", `%${searchTerm}%`),
-          ilike(railroadCrossings.highway_name || "", `%${searchTerm}%`),
-          ilike(railroadCrossings.city_name || "", `%${searchTerm}%`),
-          ilike(railroadCrossings.state_name || "", `%${searchTerm}%`)
+          ilike(railroadCrossings.street, `%${searchTerm}%`),
+          ilike(railroadCrossings.highway_name, `%${searchTerm}%`),
+          ilike(railroadCrossings.city_name, `%${searchTerm}%`),
+          ilike(railroadCrossings.state_name, `%${searchTerm}%`)
         )
       );
     }
 
     // Add type filter if present and not 'all'
     if (typeFilter && typeFilter !== "all") {
-      query = query.where(
-        ilike(railroadCrossings.crossing_type || "", `%${typeFilter}%`)
+      filters.push(
+        ilike(railroadCrossings.crossing_type, `%${typeFilter}%`)
       );
     }
 
@@ -59,36 +59,31 @@ export async function loader({ request }) {
       else if (statusFilter === "Pending Review") statusValue = "pending";
 
       if (statusValue) {
-        query = query.where(
-          ilike(railroadCrossings.report_status || "", `%${statusValue}%`)
+        filters.push(
+          ilike(railroadCrossings.report_status, statusValue)
         );
       }
     }
 
-    // Get total count with the filters applied
-    const totalCountQuery = `SELECT COUNT(*) FROM railroad_crossings`;
-    const totalCountResult = await db.execute(sql.raw(totalCountQuery));
+    const where = and(...filters);
+    const [{ totalCount }] = await db.select({ totalCount: count() })
+      .from(railroadCrossings).where(where);
 
-    // Access the count value safely with a fallback
-    const totalCount = Number(totalCountResult.rows?.[0]?.count || 0);
-
-    // Add pagination and sorting
-    let sortExpression;
-    if (sortField in railroadCrossings) {
-      sortExpression =
-        sortDirection === "desc"
-          ? desc(railroadCrossings[sortField as keyof typeof railroadCrossings])
-          : asc(railroadCrossings[sortField as keyof typeof railroadCrossings]);
-    } else {
-      // Default to revision_date if the field is invalid
-      sortExpression = desc(railroadCrossings.revision_date);
-    }
-
-    const crossings = await query
+    const columns = getTableColumns(railroadCrossings);
+    const sortColumn = Object.hasOwn(columns, sortField)
+      ? columns[sortField as keyof typeof columns]
+      : columns.revision_date;
+    const rows = await db.select().from(railroadCrossings)
+      .where(where)
+      .orderBy(sortDirection === "asc" ? asc(sortColumn) : desc(sortColumn))
       .limit(pageSize)
-      .offset(offset)
-      .orderBy(sortExpression);
-    console.log("Crossings:", crossings[0].report_status);
+      .offset(offset);
+
+    const crossings = rows.map(row => ({
+      ...row,
+      latitude: row.latitude === null ? null : Number(row.latitude),
+      longitude: row.longitude === null ? null : Number(row.longitude),
+    }));
     return {
       crossings,
       totalCount,

@@ -73,7 +73,7 @@ export async function loader({ params }: { params: { id: string } }) {
 
     if (!crossingData || crossingData.length === 0) {
       return { 
-        success: false, 
+        success: false as const,
         error: `Crossing with ID ${id} not found` 
       };
     }
@@ -122,8 +122,9 @@ export async function loader({ params }: { params: { id: string } }) {
       roadway: {
         name: data.street || data.highway_name,
         type: data.crossing_purpose || "Unknown",
-        aadt: data.aadt ? parseInt(data.aadt.toString()) : null,
-        speedLimit: data.speed_limit ? parseInt(data.speed_limit.toString()) : null,
+        // The inventory schema does not include road volume or posted speed.
+        aadt: null,
+        speedLimit: null,
         lanes: data.traffic_lane ? parseInt(data.traffic_lane.toString()) : null,
       },
       railroad: {
@@ -147,7 +148,7 @@ export async function loader({ params }: { params: { id: string } }) {
         inventoryNumber: data.crossing_id,
         reportingAgency: data.reporting_agency_name,
         reportingRailroad: data.reporting_railroad_company_grouping,
-        lastSubmitted: data.last_update_date?.toString() || data.revision_date?.toString() || null,
+        lastSubmitted: data.revision_date?.toString() || null,
         quietZoneId: data.ccm_qz_id,
         apsRiskScore: 0.023, // Placeholder - would need to be calculated or fetched from a different source
         apsRiskCategory: "Low", // Placeholder - would need to be calculated or fetched from a different source
@@ -177,12 +178,12 @@ export async function loader({ params }: { params: { id: string } }) {
     return { 
       crossing, 
       history,
-      success: true 
+      success: true as const
     };
   } catch (error) {
     console.error("Error fetching crossing:", error);
     return { 
-      success: false, 
+      success: false as const,
       error: error instanceof Error ? error.message : "An unknown error occurred" 
     };
   }
@@ -304,12 +305,14 @@ export default function CrossingDetailsPage() {
           </div>
         </div>
         <div className="flex items-center gap-2 self-end sm:self-auto">
-        <Button variant="outline" className="hidden sm:flex" asChild>
-  <a href={crossing.fraData.url} target="_blank" rel="noopener noreferrer">
-    <Download className="mr-2 h-4 w-4" />
-    Export FRA Form
-  </a>
-</Button>
+          {crossing.fraData.url && (
+            <Button variant="outline" className="hidden sm:flex" asChild>
+              <a href={crossing.fraData.url} target="_blank" rel="noopener noreferrer">
+                <Download className="mr-2 h-4 w-4" />
+                Export FRA Form
+              </a>
+            </Button>
+          )}
           <Button asChild className="hidden sm:flex">
             <Link to={`/crossings/${crossing.id}/edit`}>
               <Edit className="mr-2 h-4 w-4" />

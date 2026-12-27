@@ -3,7 +3,7 @@ import { CrossingMap } from "~/components/crossingMap";
 import { useLoaderData } from "react-router";
 import { db } from "~/lib/db";
 import { railroadCrossings } from "~/db/schema";
-import { asc, isNotNull } from "drizzle-orm";
+import { and, asc, isNotNull } from "drizzle-orm";
 
 // Type for the crossing data to be passed to the map
 export type MapCrossing = {
@@ -27,8 +27,7 @@ export async function loader() {
       device: railroadCrossings.wd_code,
     })
     .from(railroadCrossings)
-    .where(isNotNull(railroadCrossings.latitude))
-    .where(isNotNull(railroadCrossings.longitude))
+    .where(and(isNotNull(railroadCrossings.latitude), isNotNull(railroadCrossings.longitude)))
     .orderBy(asc(railroadCrossings.crossing_id))
     .limit(500); // Limit to 500 crossings for performance
 

@@ -8,7 +8,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import type { MapCrossing } from "~/routes/map";
 
 // Sample crossing data as fallback
-const sampleCrossings = [
+const sampleCrossings: MapCrossing[] = [
   { id: "123456", name: "Main Street Crossing", coordinates: [-87.6298, 41.8781], type: "public", device: "gates" },
   { id: "789012", name: "Oak Avenue Crossing", coordinates: [-87.7831, 41.9742], type: "public", device: "flashers" },
   { id: "345678", name: "Industrial Park Access", coordinates: [-88.0834, 41.5250], type: "private", device: "passive" },
@@ -25,9 +25,11 @@ interface CrossingMapProps {
   loadedCrossings?: MapCrossing[];
 }
 
+const chicagoCenter: [number, number] = [-87.6298, 41.8781];
+
 export function CrossingMap({ 
   fullscreen = false, 
-  centerCoordinates = [-87.6298, 41.8781], // Chicago coordinates as default
+  centerCoordinates = chicagoCenter,
   zoom = 9,
   showSingleMarker = false,
   loadedCrossings
@@ -86,10 +88,10 @@ export function CrossingMap({
   
   // Function to add a single marker to the map
   const addSingleMarker = (coordinates: [number, number]) => {
-    if (!map.current || !isMapLoaded) return;
+    if (!map.current) return;
     
     // Remove existing markers
-    const markers = document.querySelectorAll('.mapboxgl-marker');
+    const markers = map.current.getContainer().querySelectorAll('.mapboxgl-marker');
     markers.forEach(marker => marker.remove());
     
     // Create a custom marker element
@@ -117,10 +119,11 @@ export function CrossingMap({
   
   // Function to add markers to the map
   const addMarkers = (crossingsToShow: MapCrossing[]) => {
-    if (!map.current || !isMapLoaded) return;
+    const activeMap = map.current;
+    if (!activeMap) return;
     
     // Remove existing markers
-    const markers = document.querySelectorAll('.mapboxgl-marker');
+    const markers = activeMap.getContainer().querySelectorAll('.mapboxgl-marker');
     markers.forEach(marker => marker.remove());
     
     // If we have too many markers, cluster them based on zoom level
@@ -134,7 +137,7 @@ export function CrossingMap({
       displayCrossings.forEach(crossing => {
         bounds.extend(crossing.coordinates);
       });
-      map.current.fitBounds(bounds, { padding: 50 });
+      activeMap.fitBounds(bounds, { padding: 50 });
     }
     
     // Add new markers
@@ -167,7 +170,7 @@ export function CrossingMap({
               <a href="/crossings/${crossing.id}" class="text-blue-500 font-medium hover:underline">View Details</a>
             `)
         )
-        .addTo(map.current);
+        .addTo(activeMap);
     });
     
     // Show info about limited markers if necessary

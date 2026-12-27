@@ -1,3 +1,4 @@
+import type { LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import {
@@ -170,7 +171,7 @@ const fetchFraData = async (params: QueryParams) => {
 };
 
 // Initial loader function - loads default railroad (METX) data
-export async function loader({ request }) {
+export async function loader({ request }: LoaderFunctionArgs) {
   try {
     // Default to METX railroad on initial load
     const initialParams: QueryParams = {
@@ -199,7 +200,7 @@ export async function loader({ request }) {
 }
 
 // Action function - handles form submissions for queries
-export async function action({ request }) {
+export async function action({ request }: ActionFunctionArgs) {
   try {
     // Get the request data
     const formData = await request.formData();

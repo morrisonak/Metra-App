@@ -81,7 +81,7 @@ export default function ReportsPage() {
               <CardDescription>Current compliance status of all crossings</CardDescription>
             </CardHeader>
             <CardContent className="h-[500px]">
-              <ComplianceRateChart detailed />
+              <ComplianceRateChart />
             </CardContent>
           </Card>
         </TabsContent>
