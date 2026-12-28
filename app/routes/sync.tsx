@@ -84,7 +84,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
         "NumberOfMainTracks",
       ].includes(key);
       const equal =
-        numeric && Number.isFinite(Number(a)) && Number.isFinite(Number(b))
+        numeric &&
+        a !== "" &&
+        b !== "" &&
+        Number.isFinite(Number(a)) &&
+        Number.isFinite(Number(b))
           ? Number(a) === Number(b)
           : a.toUpperCase() === b.toUpperCase();
       return {
