@@ -1,100 +1,48 @@
-# Railroad Crossing Inventory (RCI)
+# Crossing Ledger
 
-A full-stack web application for managing railroad crossing inventory data, built for Metra commuter rail operations. Features interactive maps, FRA GCIS API integration, field data collection, and comprehensive reporting.
+An independent railroad crossing inventory demo built for a proposal responding to Metra RFP 160370. [Read the project story](https://morrisonj.com/writing/metra) or [open the live demo](https://metra-app.vercel.app).
 
-[Open the live app](https://metra-app.vercel.app)
+![Inspection dashboard with date ranges and recent records](docs/overview.jpg)
 
-![Crossing inventory dashboard with inspection totals and recent records](docs/overview.jpg)
+## Try a crossing review
 
-## Features
+1. On the dashboard, switch between 7, 30 and 90 days. Each window ends on the latest inspection in the demo dataset.
+2. Search for **522401S** in Crossings or on the map. Open Western Avenue and check its inspection history.
+3. Choose **Compare FRA** to compare the demo with the [US DOT railroad grade crossing layer](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Railroad_Grade_Crossings/FeatureServer/0). The [FRA Form 71 inventory](https://data.transportation.gov/d/xp92-5xme) supplies a separate revision and publication check. Either service may be temporarily unavailable.
+4. Save a comparison snapshot or open **Field notes** to record observations, coordinates and up to three photos. Under **Field Collection**, open **Saved** to export a record as JSON.
 
-- **Dashboard** - Overview of crossing inventory with key metrics and charts
-- **Crossing Management** - Full CRUD for railroad crossing records with detailed views
-- **Interactive Map** - Mapbox GL-powered map with crossing markers, filtering, and popups
-- **FRA Data Integration** - Query the FRA GCIS (Grade Crossing Inventory System) API to look up and import crossing data
-- **Field Collection** - Mobile-friendly interface for on-site data collection
-- **Reports** - Generate reports on crossing conditions, warning devices, and compliance
-- **Admin Panel** - User management and application settings
-- **Drag & Drop** - Sortable interfaces powered by dnd-kit
+The demo uses historical and sample records. Reports and inspection data are for demonstration only. Do not use them for operational or safety decisions.
 
-## Tech Stack
+## Data and connectivity
 
-- **Framework**: [React Router v7](https://reactrouter.com/) (SSR)
-- **Database**: [Neon](https://neon.tech/) (serverless Postgres) + [Drizzle ORM](https://orm.drizzle.team/)
-- **Maps**: [Mapbox GL JS](https://www.mapbox.com/mapbox-gljs)
-- **Charts**: [Recharts](https://recharts.org/)
-- **UI Components**: [Radix UI](https://www.radix-ui.com/) + [Tailwind CSS v4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/)
-- **Tables**: [TanStack Table](https://tanstack.com/table)
-- **External API**: [FRA GCIS Public API](https://safetydata.fra.dot.gov/MasterWebService/PublicApi)
-- **Validation**: [Zod](https://zod.dev/)
+Field notes, photos and snapshots stay in IndexedDB in the current browser profile and site. Export a copy before clearing site data or switching devices. Avoid sensitive information. You can save notes offline while the page remains open. Reloading the app, loading map tiles and checking federal data require connectivity.
 
-## Getting Started
+Comparisons are read-only. Saving a snapshot or field note leaves the shared inventory and federal records unchanged. The map uses Leaflet with [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles and displays crossings with usable coordinates.
 
-### Prerequisites
+## Run locally
 
-- Node.js 20+ and Bun 1.2+ for the checked-in lockfile
-- A [Neon](https://neon.tech/) database (or any Postgres)
-- A [Mapbox](https://www.mapbox.com/) access token
-- An [FRA API token](https://safetydata.fra.dot.gov/MasterWebService/PublicApi)
-
-### Installation
+Use Node.js 20+, Bun 1.2+ and a dedicated Neon development database. React Router serves the app and Drizzle handles database queries. No map or federal API token is required for these views.
 
 ```bash
 bun install --frozen-lockfile
+cp .env.example .env
 ```
 
-### Environment Variables
-
-Create a `.env` file:
-
-```env
-DATABASE_URL=postgresql://user:password@host/database
-VITE_MAPBOX_TOKEN=your_mapbox_access_token
-VITE_FRA_API_TOKEN=your_fra_api_token
-```
-
-### Database Setup
-
-Push the schema to your database:
+Set DATABASE_URL in .env to the development database. Apply the schema to that database and start the local server.
 
 ```bash
-npx drizzle-kit push
+bunx drizzle-kit push
+bun run dev
 ```
 
-### Development
+Open [localhost:5173](http://localhost:5173). A new schema starts empty. The walkthrough assumes a populated demo database.
+
+## Verify and build
 
 ```bash
-npm run dev
-```
-
-Open [http://localhost:5173](http://localhost:5173).
-
-### Production
-
-```bash
-npm run build
+bun run typecheck
+bun run build
 npm start
-```
-
-## Project Structure
-
-```
-app/
-  routes/
-    _index.tsx          # Dashboard
-    crossings/          # Crossing CRUD routes
-    map.tsx             # Interactive map view
-    fra.tsx             # FRA GCIS API browser
-    field-collection.tsx# Field data collection
-    reports.tsx         # Reporting
-    sync.tsx            # Data sync
-    admin/              # Admin settings & users
-  components/
-    crossingMap.tsx     # Mapbox map component
-    app-sidebar.tsx     # Navigation sidebar
-    ui/                 # shadcn/ui components
-  lib/
-    db.ts               # Database connection
 ```
 
 ## License

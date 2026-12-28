@@ -1,26 +1,41 @@
 // app/routes/crossings/_index.tsx
-import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { useLoaderData, type LoaderFunctionArgs } from "react-router";
-import { Plus } from "lucide-react";
-import { Link } from "react-router";
-import { Button } from "~/components/ui/button";
 import { RailroadCrossingsTable } from "~/components/crossingDataTable";
 import { db } from "~/lib/db";
 import { railroadCrossings } from "~/db/schema";
-import { desc, asc, and, or, ilike, count, getTableColumns, type SQL } from "drizzle-orm";
+import {
+  desc,
+  asc,
+  and,
+  or,
+  ilike,
+  count,
+  getTableColumns,
+  type SQL,
+} from "drizzle-orm";
 
 // Loader function to fetch crossing data with pagination and sorting
 export async function loader({ request }: LoaderFunctionArgs) {
   try {
     // Get URL parameters for pagination and sorting
     const url = new URL(request.url);
-    const pageIndex = parseInt(url.searchParams.get("page") || "0");
-    const pageSize = parseInt(url.searchParams.get("size") || "10");
+    const requestedPage = Number(url.searchParams.get("page"));
+    const pageIndex =
+      Number.isSafeInteger(requestedPage) &&
+      requestedPage >= 0 &&
+      requestedPage <= 100000
+        ? requestedPage
+        : 0;
+    const requestedSize = Number(url.searchParams.get("size"));
+    const pageSize = [10, 20, 30, 40, 50].includes(requestedSize)
+      ? requestedSize
+      : 10;
     const sortField = url.searchParams.get("sort") || "revision_date";
     const sortDirection = url.searchParams.get("order") || "desc";
 
     // Get search/filter parameters if present
-    const searchTerm = url.searchParams.get("search") || "";
+    const searchTerm = url.searchParams.get("search")?.trim() || "";
     const typeFilter = url.searchParams.get("type") || "all";
     const statusFilter = url.searchParams.get("status") || "all";
 
@@ -38,16 +53,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
           ilike(railroadCrossings.street, `%${searchTerm}%`),
           ilike(railroadCrossings.highway_name, `%${searchTerm}%`),
           ilike(railroadCrossings.city_name, `%${searchTerm}%`),
-          ilike(railroadCrossings.state_name, `%${searchTerm}%`)
-        )
+          ilike(railroadCrossings.state_name, `%${searchTerm}%`),
+        ),
       );
     }
 
     // Add type filter if present and not 'all'
     if (typeFilter && typeFilter !== "all") {
-      filters.push(
-        ilike(railroadCrossings.crossing_type, `%${typeFilter}%`)
-      );
+      filters.push(ilike(railroadCrossings.crossing_type, `%${typeFilter}%`));
     }
 
     // Add status filter if present and not 'all'
@@ -59,27 +72,29 @@ export async function loader({ request }: LoaderFunctionArgs) {
       else if (statusFilter === "Pending Review") statusValue = "pending";
 
       if (statusValue) {
-        filters.push(
-          ilike(railroadCrossings.report_status, statusValue)
-        );
+        filters.push(ilike(railroadCrossings.report_status, statusValue));
       }
     }
 
     const where = and(...filters);
-    const [{ totalCount }] = await db.select({ totalCount: count() })
-      .from(railroadCrossings).where(where);
+    const [{ totalCount }] = await db
+      .select({ totalCount: count() })
+      .from(railroadCrossings)
+      .where(where);
 
     const columns = getTableColumns(railroadCrossings);
     const sortColumn = Object.hasOwn(columns, sortField)
       ? columns[sortField as keyof typeof columns]
       : columns.revision_date;
-    const rows = await db.select().from(railroadCrossings)
+    const rows = await db
+      .select()
+      .from(railroadCrossings)
       .where(where)
       .orderBy(sortDirection === "asc" ? asc(sortColumn) : desc(sortColumn))
       .limit(pageSize)
       .offset(offset);
 
-    const crossings = rows.map(row => ({
+    const crossings = rows.map((row) => ({
       ...row,
       latitude: row.latitude === null ? null : Number(row.latitude),
       longitude: row.longitude === null ? null : Number(row.longitude),
@@ -101,7 +116,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       pageSize: 10,
       pageCount: 0,
       success: false,
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: "The inventory is unavailable. Try again.",
     };
   }
 }
@@ -118,6 +133,7 @@ export default function CrossingsPage() {
     pageCount,
   } = useLoaderData<typeof loader>();
 
+  const [params, setParams] = useSearchParams();
   // If loading failed, show error
   if (!success) {
     return (
@@ -138,33 +154,28 @@ export default function CrossingsPage() {
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Crossings</h2>
           <p className="text-muted-foreground">
-            Manage Railroad crossing inventory data
+            {totalCount} matching {totalCount === 1 ? "record" : "records"}
           </p>
         </div>
       </div>
 
       <RailroadCrossingsTable
+        key={params.toString()}
         data={crossings}
         pagination={{
           pageIndex,
           pageSize,
           pageCount,
           onPageChange: (page) => {
-            // Update URL with new page number
-            const url = new URL(window.location.href);
-            url.searchParams.set("page", page.toString());
-            window.history.pushState({}, "", url.toString());
-            // Reload the page with the new URL
-            window.location.reload();
+            const next = new URLSearchParams(params);
+            next.set("page", String(page));
+            setParams(next);
           },
           onPageSizeChange: (size) => {
-            // Update URL with new page size
-            const url = new URL(window.location.href);
-            url.searchParams.set("size", size.toString());
-            url.searchParams.set("page", "0"); // Reset to first page
-            window.history.pushState({}, "", url.toString());
-            // Reload the page with the new URL
-            window.location.reload();
+            const next = new URLSearchParams(params);
+            next.set("size", String(size));
+            next.delete("page");
+            setParams(next);
           },
         }}
       />

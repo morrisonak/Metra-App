@@ -1,119 +1,190 @@
-import { useState } from "react";
-import { Save, Upload, WifiOff } from "lucide-react";
-
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { entries, set, del } from "idb-keyval";
+import {
+  CrossingFieldForm,
+  type FieldRecord,
+} from "~/components/crossingFieldForm";
+import { records, downloadJson } from "~/lib/local-records";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+import type { loader as comparisonLoader } from "./sync";
 
-import { CrossingFieldForm } from "~/components/crossingFieldForm";
-
-export default function FieldCollectionPage() {
-  const [isOnline, setIsOnline] = useState(true);
-  const [pendingUploads, setPendingUploads] = useState(3);
-
+type Snapshot = NonNullable<
+  Awaited<ReturnType<typeof comparisonLoader>>["result"]
+>;
+type Saved = FieldRecord | Snapshot;
+function blank(id = ""): FieldRecord {
+  return { key: "", id, saved: "", fields: { dot: id }, photos: [] };
+}
+export default function Collection() {
+  const [params] = useSearchParams();
+  const [draft, setDraft] = useState(() =>
+    blank(params.get("id")?.toUpperCase() ?? ""),
+  );
+  const [revision, resetForm] = useState(0);
+  const [items, setItems] = useState<[string, Saved][]>([]);
+  const [message, setMessage] = useState("");
+  const [show, setShow] = useState(params.has("saved"));
+  const [offline, setOffline] = useState(false);
+  async function refresh() {
+    try {
+      const rows = await entries<string, Saved>(records());
+      const time = (r: Saved) => ("saved" in r ? r.saved : r.checked);
+      setItems(rows.sort((a, b) => time(b[1]).localeCompare(time(a[1]))));
+    } catch {
+      setMessage(
+        "Device storage is unavailable. Enable site storage before saving.",
+      );
+    }
+  }
+  useEffect(() => {
+    void refresh();
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   return (
-    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Field Data Collection</h2>
-          <p className="text-muted-foreground">Collect crossing data in the field with offline support</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {!isOnline && (
-            <Button variant="outline" className="gap-2">
-              <WifiOff className="h-4 w-4" />
-              Offline Mode
-            </Button>
-          )}
-          {pendingUploads > 0 && (
-            <Button variant="outline" className="gap-2">
-              <Upload className="h-4 w-4" />
-              Sync ({pendingUploads})
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {!isOnline && (
-        <Alert>
-          <WifiOff className="h-4 w-4" />
-          <AlertTitle>You are working offline</AlertTitle>
-          <AlertDescription>Your changes will be saved locally and synchronized when you reconnect.</AlertDescription>
-        </Alert>
+    <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
+      <h2 className="text-2xl font-semibold">Field collection</h2>
+      <p className="text-sm text-muted-foreground">
+        Demo only. Notes, photos and snapshots stay in this browser. Export a
+        copy before clearing site data. Avoid sensitive information.
+      </p>
+      {offline && (
+        <p role="status">
+          Offline · Keep this page open. You can still save and export.
+        </p>
       )}
-
-      <Tabs defaultValue="new" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="new">New Collection</TabsTrigger>
-          <TabsTrigger value="pending">Pending Uploads ({pendingUploads})</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="new" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Crossing Field Data Collection</CardTitle>
-              <CardDescription>Complete the form below to collect field data for a Railroad crossing</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <CrossingFieldForm />
-            </CardContent>
-            <CardFooter className="flex justify-between">
-              <Button variant="outline">Clear Form</Button>
-              <Button>
-                <Save className="mr-2 h-4 w-4" />
-                Save Collection
-              </Button>
-            </CardFooter>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="pending" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Pending Uploads</CardTitle>
-              <CardDescription>Field data collections waiting to be synchronized</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="rounded-md border p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-medium">Main Street Crossing</h3>
-                      <p className="text-sm text-muted-foreground">Collected on 2024-02-15 10:30 AM</p>
-                    </div>
-                    <Button size="sm">Upload</Button>
-                  </div>
-                </div>
-                <div className="rounded-md border p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-medium">Oak Avenue Crossing</h3>
-                      <p className="text-sm text-muted-foreground">Collected on 2024-02-14 2:15 PM</p>
-                    </div>
-                    <Button size="sm">Upload</Button>
-                  </div>
-                </div>
-                <div className="rounded-md border p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-medium">Industrial Park Access</h3>
-                      <p className="text-sm text-muted-foreground">Collected on 2024-02-13 9:45 AM</p>
-                    </div>
-                    <Button size="sm">Upload</Button>
-                  </div>
-                </div>
+      <div className="flex gap-2">
+        <Button
+          variant={show ? "outline" : "default"}
+          onClick={() => setShow(false)}
+        >
+          {draft.key ? "Edit note" : "New note"}
+        </Button>
+        <Button
+          variant={show ? "default" : "outline"}
+          onClick={() => setShow(true)}
+        >
+          Saved ({items.length})
+        </Button>
+      </div>
+      <p role="status">{message}</p>
+      <div hidden={show} className="rounded-xl border bg-card p-4">
+        <CrossingFieldForm
+          key={revision}
+          initial={draft}
+          save={async (record) => {
+            await set(record.key, record, records());
+            setDraft(blank());
+            resetForm((r) => r + 1);
+            setShow(true);
+            setMessage("Saved " + record.id + " on this device.");
+            window.scrollTo(0, 0);
+            await refresh();
+          }}
+        />
+      </div>
+      {show && (
+        <div className="space-y-3">
+          {!items.length && <p>No records saved yet.</p>}
+          {items.map(([key, item]) => (
+            <section key={key} className="space-y-3 rounded-lg border p-4">
+              <h3 className="font-semibold">
+                {item.id} ·{" "}
+                {"fields" in item ? "Field note" : "Federal snapshot"}
+              </h3>
+              <p className="text-sm">
+                {new Date(
+                  "saved" in item ? item.saved : item.checked,
+                ).toLocaleString()}
+              </p>
+              {"fields" in item ? (
+                <p className="break-words">
+                  {item.fields.street} · {item.photos.length}{" "}
+                  {item.photos.length === 1 ? "photo" : "photos"}
+                </p>
+              ) : (
+                <details>
+                  <summary>Saved comparison</summary>
+                  {item.rows.map((r) => (
+                    <p key={r.label} className="text-sm">
+                      {r.label} · {r.local || "—"} → {r.federal || "—"}
+                    </p>
+                  ))}
+                </details>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {"fields" in item && (
+                  <Button
+                    onClick={() => {
+                      if (
+                        !confirm(
+                          "Open this note and replace any unsaved form changes?",
+                        )
+                      )
+                        return;
+                      setDraft(item);
+                      resetForm((r) => r + 1);
+                      setShow(false);
+                      setMessage("");
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    downloadJson(
+                      item.id +
+                        "-" +
+                        ("saved" in item ? item.saved : item.checked).slice(
+                          0,
+                          10,
+                        ),
+                      item,
+                    )
+                  }
+                >
+                  Export
+                </Button>
+                {!offline && (
+                  <Button variant="outline" asChild>
+                    <Link to={"/sync?id=" + item.id}>Compare</Link>
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  onClick={async () => {
+                    if (!confirm("Delete this record from this browser?"))
+                      return;
+                    try {
+                      await del(key, records());
+                      if (draft.key === key) {
+                        setDraft(blank());
+                        resetForm((r) => r + 1);
+                      }
+                      setMessage("Deleted locally.");
+                      await refresh();
+                    } catch {
+                      setMessage("Delete failed.");
+                    }
+                  }}
+                >
+                  Delete
+                </Button>
               </div>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full">
-                <Upload className="mr-2 h-4 w-4" />
-                Upload All Pending Collections
-              </Button>
-            </CardFooter>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

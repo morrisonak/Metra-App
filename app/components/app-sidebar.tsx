@@ -1,24 +1,14 @@
 import type * as React from "react";
 import {
-  ArrowUpCircleIcon,
-  BarChartIcon,
-  CameraIcon,
   ClipboardListIcon,
   DatabaseIcon,
-  FileCodeIcon,
-  FileIcon,
-  FileTextIcon,
-  FolderIcon,
-  HelpCircleIcon,
   LayoutDashboardIcon,
   ListIcon,
   MapIcon,
-  SearchIcon,
   SettingsIcon,
-  UsersIcon,
+  GitCompareIcon,
+  NotebookPenIcon,
 } from "lucide-react";
-
-import { NavDocuments } from "./nav-documents";
 import { NavMain } from "./nav-main";
 import { NavSecondary } from "./nav-secondary";
 import { NavUser } from "./nav-user";
@@ -53,7 +43,7 @@ const data = {
       title: "Field Collection",
       url: "/field-collection",
 
-      icon: BarChartIcon,
+      icon: NotebookPenIcon,
     },
     {
       title: "Map View",
@@ -66,87 +56,11 @@ const data = {
       icon: ClipboardListIcon,
     },
   ],
-  navClouds: [
-    {
-      title: "Capture",
-      icon: CameraIcon,
-      isActive: true,
-      url: "#",
-      items: [
-        {
-          title: "Active Proposals",
-          url: "#",
-        },
-        {
-          title: "Archived",
-          url: "#",
-        },
-      ],
-    },
-    {
-      title: "Proposal",
-      icon: FileTextIcon,
-      url: "#",
-      items: [
-        {
-          title: "Active Proposals",
-          url: "#",
-        },
-        {
-          title: "Archived",
-          url: "#",
-        },
-      ],
-    },
-    {
-      title: "Prompts",
-      icon: FileCodeIcon,
-      url: "#",
-      items: [
-        {
-          title: "Active Proposals",
-          url: "#",
-        },
-        {
-          title: "Archived",
-          url: "#",
-        },
-      ],
-    },
-  ],
+  // Federal inventory tools are read-only.
   navSecondary: [
-    {
-      title: "Admin",
-      url: "/admin/settings",
-      icon: SettingsIcon,
-    },
-    {
-      title: "Get Help",
-      url: "#",
-      icon: HelpCircleIcon,
-    },
-    //{
-    //   title: "Search",
-    //   url: "#",
-    //   icon: SearchIcon,
-    // },
-  ],
-  documents: [
-    {
-      name: "Data Library",
-      url: "#",
-      icon: DatabaseIcon,
-    },
-    // {
-    //   name: "Reports",
-    //   url: "#",
-    //   icon: ClipboardListIcon,
-    // },
-    // {
-    //   name: "Word Assistant",
-    //   url: "#",
-    //   icon: FileIcon,
-    // },
+    { title: "FRA inventory", url: "/fra", icon: DatabaseIcon },
+    { title: "Compare records", url: "/sync", icon: GitCompareIcon },
+    { title: "Admin", url: "/admin/settings", icon: SettingsIcon },
   ],
 };
 
@@ -161,8 +75,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               className="data-[slot=sidebar-menu-button]:!p-1.5"
             >
               <a href="/">
-                <ArrowUpCircleIcon className="h-5 w-5" />
-                <span className="text-base font-semibold">RCI</span>
+                <img src="/crossing.svg" width="24" height="24" alt="" />
+                <span className="text-base font-semibold">Crossing Ledger</span>
               </a>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -170,7 +84,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={data.navMain} />
-        <NavDocuments items={data.documents} />
+
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>

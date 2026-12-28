@@ -1,311 +1,247 @@
 import { useState } from "react";
-import { ArrowDownUp, CheckCircle, Clock, Download, Upload, XCircle } from "lucide-react";
-
+import {
+  Form,
+  Link,
+  useNavigation,
+  useLoaderData,
+  type LoaderFunctionArgs,
+} from "react-router";
+import { eq } from "drizzle-orm";
+import { set } from "idb-keyval";
+import { db } from "~/lib/db";
+import { railroadCrossings as c } from "~/db/schema";
+import { crossingId, form71, queryFederal } from "~/lib/federal.server";
+import { records, downloadJson } from "~/lib/local-records";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { Progress } from "~/components/ui/progress";
-import { Badge } from "~/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table";
 import { Input } from "~/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
 
-export default function SyncPage() {
-  const [syncInProgress, setSyncInProgress] = useState(false);
-  const [syncProgress, setSyncProgress] = useState(0);
-
-  const handleStartSync = () => {
-    setSyncInProgress(true);
-    setSyncProgress(0);
-
-    // Simulate sync progress
-    const interval = setInterval(() => {
-      setSyncProgress((prev) => {
-        const newProgress = prev + 10;
-        if (newProgress >= 100) {
-          clearInterval(interval);
-          setTimeout(() => {
-            setSyncInProgress(false);
-          }, 500);
-          return 100;
-        }
-        return newProgress;
-      });
-    }, 500);
+const fields = {
+  STREET: "Street",
+  CITYNAME: "City",
+  COUNTYNAME: "County",
+  RailroadCode: "Railroad",
+  RailroadSubdivision: "Subdivision",
+  RailroadMilepostNumber: "Milepost",
+  CrossingType: "Type",
+  CrossingPosition: "Position",
+  WDCODE: "Warning devices",
+  NumberOfMainTracks: "Main tracks",
+  MaximumTimetableSpeed: "Timetable speed (mph)",
+  WhistleBan: "Whistle ban",
+  LATITUDE: "Latitude",
+  Longitude: "Longitude",
+};
+export async function loader({ request }: LoaderFunctionArgs) {
+  const raw = new URL(request.url).searchParams.get("id") || "";
+  const parsed = crossingId.safeParse(raw);
+  if (!parsed.success)
+    return {
+      error: raw ? "Enter a valid seven-character DOT number." : "",
+      id: "",
+      result: null,
+    };
+  const id = parsed.data;
+  const [local, remote, forms] = await Promise.allSettled([
+    db
+      .select({
+        STREET: c.street,
+        CITYNAME: c.city_name,
+        COUNTYNAME: c.county_name,
+        RailroadCode: c.railroad_code,
+        RailroadSubdivision: c.railroad_subdivision,
+        RailroadMilepostNumber: c.railroad_milepost_number,
+        CrossingType: c.crossing_type,
+        CrossingPosition: c.crossing_position,
+        WDCODE: c.wd_code,
+        NumberOfMainTracks: c.number_of_main_tracks,
+        MaximumTimetableSpeed: c.maximum_timetable_speed,
+        WhistleBan: c.whistle_ban,
+        LATITUDE: c.latitude,
+        Longitude: c.longitude,
+      })
+      .from(c)
+      .where(eq(c.crossing_id, id))
+      .limit(1),
+    queryFederal("crossing", id),
+    form71(id),
+  ]);
+  const inventory =
+    local.status === "fulfilled" ? (local.value[0] ?? null) : null;
+  const federal =
+    remote.status === "fulfilled"
+      ? remote.value.rows.filter((row) => row.CrossingID === id)
+      : [];
+  const bts = federal.length === 1 ? federal[0] : null;
+  const rows = (Object.keys(fields) as Array<keyof typeof fields>).map(
+    (key) => {
+      const a = String(inventory?.[key] ?? "").trim(),
+        b = bts?.[key] ?? "";
+      const numeric = [
+        "LATITUDE",
+        "Longitude",
+        "RailroadMilepostNumber",
+        "MaximumTimetableSpeed",
+        "NumberOfMainTracks",
+      ].includes(key);
+      const equal =
+        numeric && Number.isFinite(Number(a)) && Number.isFinite(Number(b))
+          ? Number(a) === Number(b)
+          : a.toUpperCase() === b.toUpperCase();
+      return {
+        label: fields[key],
+        local: a,
+        federal: b,
+        diff: !!(inventory && bts && (a || b) && !equal),
+      };
+    },
+  );
+  return {
+    id,
+    error: "",
+    result: {
+      id,
+      checked: new Date().toISOString(),
+      rows,
+      bts,
+      hasLocal: !!inventory,
+      localStatus:
+        local.status === "rejected"
+          ? "Local database unavailable"
+          : inventory
+            ? "Local record found"
+            : "No local record",
+      federalStatus:
+        remote.status === "rejected"
+          ? "BTS unavailable"
+          : bts
+            ? "BTS record found"
+            : federal.length
+              ? "Multiple BTS matches. Review separately."
+              : "No BTS match",
+      forms: forms.status === "fulfilled" ? forms.value : null,
+    },
   };
+}
 
+export default function Sync() {
+  const { id, result, error } = useLoaderData<typeof loader>();
+  const [notice, setNotice] = useState("");
+  const busy = useNavigation().state !== "idle";
   return (
-    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">FRA GCIS Sync</h2>
-          <p className="text-muted-foreground">Synchronize data with FRA Crossing Interface Systems</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" disabled={syncInProgress}>
-            <Download className="mr-2 h-4 w-4" />
-            Import from FRA
-          </Button>
-          <Button disabled={syncInProgress} onClick={handleStartSync}>
-            <ArrowDownUp className="mr-2 h-4 w-4" />
-            Sync Now
-          </Button>
-        </div>
-      </div>
-
-      {syncInProgress && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Sync in Progress</CardTitle>
-            <CardDescription>Synchronizing data with FRA GCIS</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <div>Progress</div>
-                <div>{syncProgress}%</div>
-              </div>
-              <Progress value={syncProgress} />
-            </div>
-          </CardContent>
-        </Card>
+    <div className="mx-auto w-full max-w-4xl space-y-4 p-4 md:p-6">
+      <h2 className="text-2xl font-semibold">Compare crossing records</h2>
+      <p className="text-sm text-muted-foreground">
+        Compare the demo inventory with the US DOT railroad grade crossings
+        layer. Differences need review. Saving a snapshot only updates this
+        browser.
+      </p>
+      <Form key={id} onSubmit={() => setNotice("")} className="flex gap-2">
+        <Input
+          name="id"
+          defaultValue={id}
+          aria-label="DOT number"
+          placeholder="522401S"
+          required
+          maxLength={7}
+        />
+        <Button disabled={busy}>{busy ? "Checking…" : "Check now"}</Button>
+      </Form>
+      {error && <p role="alert">{error}</p>}
+      {!result ? (
+        <Link className="underline" to="/fra">
+          Search the federal inventory
+        </Link>
+      ) : (
+        <>
+          <h3 className="text-xl font-semibold">
+            {id} · {result.localStatus} · {result.federalStatus}
+          </h3>
+          <div className="rounded-lg border p-4 text-sm">
+            <a
+              className="underline"
+              href="https://data.transportation.gov/d/xp92-5xme"
+            >
+              FRA Form 71 source
+            </a>
+            {result.forms === null ? (
+              <p>Form 71 unavailable. Retry to refresh.</p>
+            ) : result.forms.length ? (
+              result.forms.map((f, i) => (
+                <p key={i}>
+                  {f.operatingrailroadcode} · {f.reportstatus} · Revision{" "}
+                  {f.revisiondate.slice(0, 10) || "unknown"}
+                </p>
+              ))
+            ) : (
+              <p>No matching form.</p>
+            )}
+          </div>
+          {result.bts && result.hasLocal && (
+            <p>{result.rows.filter((r) => r.diff).length} fields differ</p>
+          )}
+          <table className="w-full table-fixed text-left text-sm [overflow-wrap:anywhere]">
+            <thead>
+              <tr>
+                {["Field", "Demo", "US DOT · BTS"].map((l) => (
+                  <th key={l} className="p-2">
+                    {l}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {result.rows.map((r) => (
+                <tr
+                  key={r.label}
+                  className={
+                    "border-t " + (r.diff ? "bg-amber-100 text-amber-950" : "")
+                  }
+                >
+                  <th className="p-2 font-medium">
+                    {r.label}
+                    {r.diff && " ≠"}
+                  </th>
+                  <td className="p-2">{r.local || "—"}</td>
+                  <td className="p-2">{r.federal || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="flex flex-wrap gap-2">
+            {result.bts && (
+              <Button
+                onClick={async () => {
+                  try {
+                    await set("snapshot:" + id, result, records());
+                    setNotice(
+                      "Snapshot saved in Field collection on this device.",
+                    );
+                  } catch {
+                    setNotice("Storage unavailable. Export a copy instead.");
+                  }
+                }}
+              >
+                Save snapshot
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => downloadJson("comparison-" + id, result)}
+            >
+              Export JSON
+            </Button>
+            {result.hasLocal && (
+              <Button variant="outline" asChild>
+                <Link to={"/crossings/" + id}>Local details</Link>
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <Link to={"/field-collection?id=" + id}>Field notes</Link>
+            </Button>
+          </div>
+          <p role="status">{notice}</p>
+        </>
       )}
-
-      <Tabs defaultValue="history" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="history">Sync History</TabsTrigger>
-          <TabsTrigger value="pending">Pending Changes</TabsTrigger>
-          <TabsTrigger value="settings">Sync Settings</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="history" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Sync History</CardTitle>
-              <CardDescription>Recent synchronization activities with FRA GCIS</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Records</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow>
-                    <TableCell>2024-02-15 09:30 AM</TableCell>
-                    <TableCell>Full Sync</TableCell>
-                    <TableCell>1,248</TableCell>
-                    <TableCell>
-                      <Badge variant="default" className="flex w-fit items-center gap-1">
-                        <CheckCircle className="h-3 w-3" />
-                        Completed
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">
-                        View Log
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>2024-02-10 02:15 PM</TableCell>
-                    <TableCell>Incremental</TableCell>
-                    <TableCell>23</TableCell>
-                    <TableCell>
-                      <Badge variant="default" className="flex w-fit items-center gap-1">
-                        <CheckCircle className="h-3 w-3" />
-                        Completed
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">
-                        View Log
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>2024-02-05 10:45 AM</TableCell>
-                    <TableCell>Import</TableCell>
-                    <TableCell>5</TableCell>
-                    <TableCell>
-                      <Badge variant="destructive" className="flex w-fit items-center gap-1">
-                        <XCircle className="h-3 w-3" />
-                        Failed
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">
-                        View Log
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>2024-02-01 08:00 AM</TableCell>
-                    <TableCell>Full Sync</TableCell>
-                    <TableCell>1,245</TableCell>
-                    <TableCell>
-                      <Badge variant="default" className="flex w-fit items-center gap-1">
-                        <CheckCircle className="h-3 w-3" />
-                        Completed
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">
-                        View Log
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="pending" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Pending Changes</CardTitle>
-              <CardDescription>Changes waiting to be synchronized with FRA GCIS</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Crossing ID</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Change Type</TableHead>
-                    <TableHead>Modified</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow>
-                    <TableCell>123456</TableCell>
-                    <TableCell>Main Street Crossing</TableCell>
-                    <TableCell>Update</TableCell>
-                    <TableCell>2024-02-14</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="flex w-fit items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        Pending
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">
-                        <Upload className="mr-2 h-4 w-4" />
-                        Push
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>789012</TableCell>
-                    <TableCell>Oak Avenue Crossing</TableCell>
-                    <TableCell>Update</TableCell>
-                    <TableCell>2024-02-13</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="flex w-fit items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        Pending
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">
-                        <Upload className="mr-2 h-4 w-4" />
-                        Push
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                  <TableRow>
-                    <TableCell>NEW001</TableCell>
-                    <TableCell>Industrial Park Access</TableCell>
-                    <TableCell>New</TableCell>
-                    <TableCell>2024-02-12</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="flex w-fit items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        Pending
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm">
-                        <Upload className="mr-2 h-4 w-4" />
-                        Push
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
-            </CardContent>
-            <CardFooter>
-              <Button className="ml-auto">
-                <Upload className="mr-2 h-4 w-4" />
-                Push All Changes
-              </Button>
-            </CardFooter>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="settings" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Sync Settings</CardTitle>
-              <CardDescription>Configure synchronization settings with FRA GCIS</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium">Sync Schedule</h3>
-                  <Select>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select schedule" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="daily">Daily</SelectItem>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                      <SelectItem value="manual">Manual Only</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium">Sync Time</h3>
-                  <Select>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select time" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="midnight">12:00 AM</SelectItem>
-                      <SelectItem value="morning">6:00 AM</SelectItem>
-                      <SelectItem value="noon">12:00 PM</SelectItem>
-                      <SelectItem value="evening">6:00 PM</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium">FRA GCIS API Endpoint</h3>
-                  <Input placeholder="https://api.fra.dot.gov/GCIS" />
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium">API Key</h3>
-                  <Input type="password" placeholder="••••••••••••••••" />
-                </div>
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button variant="outline" className="mr-2">
-                Reset
-              </Button>
-              <Button>Save Settings</Button>
-            </CardFooter>
-          </Card>
-        </TabsContent>
-      </Tabs>
     </div>
   );
 }
