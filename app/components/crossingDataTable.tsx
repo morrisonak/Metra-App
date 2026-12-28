@@ -1,3 +1,4 @@
+import { Form, useSearchParams } from "react-router";
 import * as React from "react";
 import { Link } from "react-router";
 import {
@@ -129,21 +130,12 @@ const getWarningDevice = (device: string | null) => {
   return device;
 };
 
-const getCrossingStatus = (status: string | null) => {
-  if (!status) return "Pending Review";
-
-  const statusLower = (status || "").toLowerCase();
-  if (statusLower === "active" || statusLower === "completed")
-    return "Compliant";
-  if (statusLower === "inactive" || statusLower === "failed")
-    return "Non-Compliant";
-  return "Pending Review";
-};
-
 const formatDate = (dateString: string | Date | null) => {
   if (!dateString) return "Unknown";
   try {
-    return new Date(dateString).toLocaleDateString();
+    return new Date(dateString).toLocaleDateString("en-US", {
+      timeZone: "UTC",
+    });
   } catch (error) {
     return "Invalid Date";
   }
@@ -164,10 +156,11 @@ export function RailroadCrossingsTable({
   data,
   pagination,
 }: RailroadCrossingsTableProps) {
+  const [params] = useSearchParams();
   // State for table functionality
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
-    []
+    [],
   );
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>({});
@@ -178,11 +171,6 @@ export function RailroadCrossingsTable({
     pageIndex: 0,
     pageSize: 10,
   });
-
-  // Filter states
-  const [searchTerm, setSearchTerm] = React.useState("");
-  const [typeFilter, setTypeFilter] = React.useState("all");
-  const [statusFilter, setStatusFilter] = React.useState("all");
 
   // Define table columns
   const columns: ColumnDef<Crossing>[] = [
@@ -226,7 +214,7 @@ export function RailroadCrossingsTable({
           </div>
         );
       },
-      enableSorting: false, 
+      enableSorting: false,
     },
     {
       // Use an accessorFn to transform the value for sorting purposes
@@ -270,30 +258,35 @@ export function RailroadCrossingsTable({
       ),
     },
     {
-        accessorFn: (row) => row.street || row.highway_name || "Unnamed Crossing",
-        id: "Street",
-        header: "Street",
-        cell: ({ row }) => {
-          const streetName = row.original.street || row.original.highway_name || "Unnamed Crossing";
-          
-          return (
-            <div className="max-w-[200px]"> {/* Set a maximum width */}
-              <Sheet>
-                <Button
-                  variant="link"
-                  className="px-0 text-left text-foreground truncate w-full" /* Add truncate class */
-                  asChild
-                  title={streetName} /* Add title for hover tooltip */
-                >
-                  <Link to={`/crossings/${row.original.crossing_id}`}>
-                    {streetName}
-                  </Link>
-                </Button>
-              </Sheet>
-            </div>
-          );
-        },
+      accessorFn: (row) => row.street || row.highway_name || "Unnamed Crossing",
+      id: "Street",
+      header: "Street",
+      cell: ({ row }) => {
+        const streetName =
+          row.original.street ||
+          row.original.highway_name ||
+          "Unnamed Crossing";
+
+        return (
+          <div className="max-w-[200px]">
+            {" "}
+            {/* Set a maximum width */}
+            <Sheet>
+              <Button
+                variant="link"
+                className="px-0 text-left text-foreground truncate w-full" /* Add truncate class */
+                asChild
+                title={streetName} /* Add title for hover tooltip */
+              >
+                <Link to={`/crossings/${row.original.crossing_id}`}>
+                  {streetName}
+                </Link>
+              </Button>
+            </Sheet>
+          </div>
+        );
       },
+    },
     {
       accessorFn: (row) =>
         `${row.city_name || "Unknown"}, ${row.state_name || "Unknown"}`,
@@ -409,43 +402,9 @@ export function RailroadCrossingsTable({
     // },
   ];
 
-  // Filter the table data based on search input and filters
-  const filteredData = React.useMemo(() => {
-    return data.filter((crossing) => {
-      // Check if crossing matches search term
-      const matchesSearch =
-        searchTerm === "" ||
-        crossing.crossing_id
-          ?.toLowerCase()
-          .includes(searchTerm.toLowerCase()) ||
-        (crossing.street?.toLowerCase() || "").includes(
-          searchTerm.toLowerCase()
-        ) ||
-        (crossing.highway_name?.toLowerCase() || "").includes(
-          searchTerm.toLowerCase()
-        ) ||
-        (crossing.city_name?.toLowerCase() || "").includes(
-          searchTerm.toLowerCase()
-        ) ||
-        (crossing.state_name?.toLowerCase() || "").includes(
-          searchTerm.toLowerCase()
-        );
-
-      // Check if crossing matches type filter
-      const type = getCrossingType(crossing.crossing_type);
-      const matchesType = typeFilter === "all" || type === typeFilter;
-
-      // Check if crossing matches status filter
-      const status = getCrossingStatus(crossing.report_status);
-      const matchesStatus = statusFilter === "all" || status === statusFilter;
-
-      return matchesSearch && matchesType && matchesStatus;
-    });
-  }, [data, searchTerm, typeFilter, statusFilter]);
-
   // Create table instance
   const table = useReactTable({
-    data: filteredData,
+    data,
     columns,
     state: {
       sorting,
@@ -469,59 +428,40 @@ export function RailroadCrossingsTable({
     getPaginationRowModel: getPaginationRowModel(),
     pageCount:
       pagination?.pageCount ||
-      Math.ceil(filteredData.length / tablePagination.pageSize),
+      Math.ceil(data.length / tablePagination.pageSize),
   });
-
-  // Reset filters function
-  const resetFilters = () => {
-    setSearchTerm("");
-    setTypeFilter("all");
-    setStatusFilter("all");
-    table.resetColumnFilters();
-  };
 
   return (
     <div className="space-y-4">
-      {/* Filter controls */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Form
+          method="get"
+          key={params.toString()}
+          className="flex flex-wrap gap-2"
+        >
           <Input
-            placeholder="Search crossings..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-8"
+            className="max-w-xs"
+            type="search"
+            name="search"
+            aria-label="Search all crossings"
+            placeholder="DOT number, street or city"
+            defaultValue={params.get("search") ?? ""}
           />
-        </div>
-
-        {/* <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Crossing Type" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Types</SelectItem>
-            <SelectItem value="Public">Public</SelectItem>
-            <SelectItem value="Private">Private</SelectItem>
-            <SelectItem value="Pedestrian">Pedestrian</SelectItem>
-          </SelectContent>
-        </Select> */}
-
-        {/* <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            <SelectItem value="Compliant">Compliant</SelectItem>
-            <SelectItem value="Non-Compliant">Non-Compliant</SelectItem>
-            <SelectItem value="Pending Review">Pending Review</SelectItem>
-          </SelectContent>
-        </Select> */}
-
-        {/* <Button variant="outline" onClick={resetFilters}>
-          Reset Filters
-        </Button> */}
-
+          <select
+            name="type"
+            aria-label="Crossing type"
+            defaultValue={params.get("type") ?? "all"}
+            className="rounded-md border bg-background px-3 text-sm"
+          >
+            <option value="all">All types</option>
+            <option>Public</option>
+            <option>Private</option>
+          </select>
+          <Button type="submit">Search</Button>
+          <Button variant="outline" asChild>
+            <Link to="/crossings">Reset</Link>
+          </Button>
+        </Form>
         <div className="ml-auto">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -568,7 +508,7 @@ export function RailroadCrossingsTable({
                       ? null
                       : flexRender(
                           header.column.columnDef.header,
-                          header.getContext()
+                          header.getContext(),
                         )}
                   </TableHead>
                 ))}
@@ -586,7 +526,7 @@ export function RailroadCrossingsTable({
                     <TableCell key={cell.id}>
                       {flexRender(
                         cell.column.columnDef.cell,
-                        cell.getContext()
+                        cell.getContext(),
                       )}
                     </TableCell>
                   ))}
@@ -617,7 +557,7 @@ export function RailroadCrossingsTable({
           )}
         </div>
 
-        <div className="flex items-center space-x-6 lg:space-x-8">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center space-x-2">
             <p className="text-sm font-medium">Rows per page</p>
             <Select
@@ -668,7 +608,7 @@ export function RailroadCrossingsTable({
               onClick={() => {
                 if (pagination) {
                   pagination.onPageChange(
-                    table.getState().pagination.pageIndex - 1
+                    table.getState().pagination.pageIndex - 1,
                   );
                 } else {
                   table.previousPage();
@@ -680,8 +620,11 @@ export function RailroadCrossingsTable({
               <ChevronLeftIcon className="h-4 w-4" />
             </Button>
             <div className="text-sm font-medium">
-              Page {table.getState().pagination.pageIndex + 1} of{" "}
-              {table.getPageCount()}
+              Page{" "}
+              {table.getPageCount()
+                ? table.getState().pagination.pageIndex + 1
+                : 0}{" "}
+              of {table.getPageCount()}
             </div>
             <Button
               variant="outline"
@@ -689,7 +632,7 @@ export function RailroadCrossingsTable({
               onClick={() => {
                 if (pagination) {
                   pagination.onPageChange(
-                    table.getState().pagination.pageIndex + 1
+                    table.getState().pagination.pageIndex + 1,
                   );
                 } else {
                   table.nextPage();
